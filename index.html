@@ -208,6 +208,48 @@
       <button class="modal-close" id="closeModal" aria-label="Close product details">×</button>
       <div class="modal-content" id="modalContent"></div>
     </dialog>
+    <dialog class="account-modal" id="accountModal">
+      <button class="modal-close" id="closeAccount" aria-label="Close account registration">×</button>
+      <form class="account-form" id="accountForm">
+        <p class="eyebrow">A home for your Homora account</p>
+        <h2>Create your account</h2>
+        <div class="account-fields">
+          <label class="account-full">Full name<input type="text" name="name" autocomplete="name" maxlength="100" required /></label>
+          <label>Mobile number<input type="tel" name="phone" autocomplete="tel" pattern="[0-9+\x28\x29 \x2D]{7,20}" required /></label>
+          <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required /></label>
+          <label>Date of birth<input type="date" name="dateOfBirth" autocomplete="bday" required /></label>
+          <label>Gender
+            <select name="gender" required>
+              <option value="" selected disabled>Select gender</option>
+              <option>Female</option>
+              <option>Male</option>
+              <option>Non-binary</option>
+              <option>Prefer not to say</option>
+            </select>
+          </label>
+          <label class="account-full">Address<input type="text" name="address" autocomplete="street-address" maxlength="200" required /></label>
+          <label>City<input type="text" name="city" autocomplete="address-level2" maxlength="100" required /></label>
+          <label>State<input type="text" name="state" autocomplete="address-level1" maxlength="100" required /></label>
+          <div class="account-password-field">
+            <label for="accountPassword">Password</label>
+            <div class="password-control">
+              <input id="accountPassword" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required />
+              <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+          <div class="account-password-field">
+            <label for="accountPasswordConfirmation">Confirm password</label>
+            <div class="password-control">
+              <input id="accountPasswordConfirmation" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" maxlength="128" required />
+              <button class="password-toggle" type="button" aria-label="Show confirm password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+        </div>
+        <label class="account-terms"><input type="checkbox" name="termsAccepted" required /><span>I agree to the terms and conditions.</span></label>
+        <p class="account-message" id="accountMessage" role="status" aria-live="polite"></p>
+        <button class="button button-dark account-submit" type="submit">Create account</button>
+      </form>
+    </dialog>
     <dialog class="checkout-modal" id="checkoutModal">
       <button class="modal-close" id="closeCheckout" aria-label="Close checkout">×</button>
       <div class="checkout-layout">
@@ -217,7 +259,7 @@
           <div class="checkout-fields">
             <label>Full name<input type="text" name="name" autocomplete="name" required /></label>
             <label>Email address<input type="email" name="email" autocomplete="email" required /></label>
-            <label>Phone number<input type="tel" name="phone" autocomplete="tel" pattern="[0-9+\-() ]{7,20}" required /></label>
+            <label>Phone number<input type="tel" name="phone" autocomplete="tel" pattern="[0-9+\x28\x29 \x2D]{7,20}" required /></label>
             <label>Country<input type="text" name="country" autocomplete="country-name" value="United States" required /></label>
             <label class="checkout-full">Delivery address<input type="text" name="address" autocomplete="street-address" required /></label>
             <label class="checkout-full">Apartment, suite, etc. <span class="optional-label">(optional)</span><input type="text" name="address2" autocomplete="address-line2" /></label>

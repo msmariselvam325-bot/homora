@@ -456,7 +456,98 @@ document.querySelector("#newsletterForm").addEventListener("submit", (event) => 
   event.currentTarget.reset();
 });
 
-document.querySelector("#accountButton").addEventListener("click", () => showToast("Account sign-in isn't connected in this demo."));
+const accountModal = document.querySelector("#accountModal");
+const accountForm = document.querySelector("#accountForm");
+const accountMessage = document.querySelector("#accountMessage");
+const accountPassword = accountForm.querySelector('input[name="password"]');
+const accountPasswordConfirmation = accountForm.querySelector('input[name="confirmPassword"]');
+const passwordToggles = accountForm.querySelectorAll(".password-toggle");
+accountForm.querySelector('input[name="dateOfBirth"]').max = new Date().toISOString().slice(0, 10);
+
+passwordToggles.forEach((toggle) => {
+  toggle.addEventListener("click", () => {
+    const input = toggle.parentElement.querySelector("input");
+    const visible = input.type === "password";
+    input.type = visible ? "text" : "password";
+    toggle.textContent = visible ? "Hide" : "Show";
+    toggle.setAttribute("aria-label", `${visible ? "Hide" : "Show"} ${input.name === "confirmPassword" ? "confirm password" : "password"}`);
+    toggle.setAttribute("aria-pressed", String(visible));
+  });
+});
+
+function hideAccountPasswords() {
+  [accountPassword, accountPasswordConfirmation].forEach((input) => {
+    input.type = "password";
+  });
+  passwordToggles.forEach((toggle) => {
+    toggle.textContent = "Show";
+    toggle.setAttribute("aria-label", `Show ${toggle.parentElement.querySelector("input").name === "confirmPassword" ? "confirm password" : "password"}`);
+    toggle.setAttribute("aria-pressed", "false");
+  });
+}
+
+function validateAccountPasswords() {
+  const passwordsMatch = accountPassword.value === accountPasswordConfirmation.value;
+  accountPasswordConfirmation.setCustomValidity(passwordsMatch ? "" : "Passwords do not match.");
+}
+
+accountPassword.addEventListener("input", validateAccountPasswords);
+accountPasswordConfirmation.addEventListener("input", validateAccountPasswords);
+document.querySelector("#accountButton").addEventListener("click", () => {
+  accountMessage.textContent = "";
+  accountModal.showModal();
+});
+document.querySelector("#closeAccount").addEventListener("click", () => accountModal.close());
+accountModal.addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) event.currentTarget.close();
+});
+
+accountForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  validateAccountPasswords();
+  if (!accountForm.reportValidity()) return;
+
+  const submitButton = accountForm.querySelector(".account-submit");
+  submitButton.disabled = true;
+  submitButton.textContent = "Creating account...";
+  accountMessage.textContent = "";
+
+  const formData = new FormData(accountForm);
+  try {
+    const response = await fetch("/api/accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: formData.get("name"),
+        phone: formData.get("phone"),
+        email: formData.get("email"),
+        dateOfBirth: formData.get("dateOfBirth"),
+        gender: formData.get("gender"),
+        address: formData.get("address"),
+        city: formData.get("city"),
+        state: formData.get("state"),
+        password: formData.get("password"),
+        confirmPassword: formData.get("confirmPassword"),
+        termsAccepted: formData.get("termsAccepted") === "on",
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Could not create your account.");
+
+    accountForm.reset();
+    hideAccountPasswords();
+    accountMessage.textContent = `Account created for ${result.account.name}.`;
+    accountModal.close();
+    showToast("Your Homora account is ready.");
+  } catch (error) {
+    console.error("Account registration failed.", error);
+    accountMessage.textContent = error.message || "Could not create your account. Please try again.";
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "Create account";
+  }
+});
+
 document.querySelector("#checkoutButton").addEventListener("click", openCheckout);
 
 document.querySelector("#menuToggle").addEventListener("click", (event) => {

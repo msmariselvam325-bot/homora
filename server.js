@@ -1,15 +1,18 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const host = "127.0.0.1";
 const port = Number(process.env.PORT) || 4173;
 const root = __dirname;
 const dataDir = path.join(root, "data");
 const ordersFile = path.join(dataDir, "orders.json");
+const usersFile = path.join(dataDir, "users.json");
 
 fs.mkdirSync(dataDir, { recursive: true });
 if (!fs.existsSync(ordersFile)) fs.writeFileSync(ordersFile, "[]");
+if (!fs.existsSync(usersFile)) fs.writeFileSync(usersFile, "[]");
 
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
@@ -53,6 +56,92 @@ function readOrders() {
   } catch {
     return [];
   }
+}
+
+function readUsers() {
+  const users = JSON.parse(fs.readFileSync(usersFile, "utf8"));
+  if (!Array.isArray(users)) throw new Error("User data must be a JSON array.");
+  return users;
+}
+
+function accountError(message, statusCode = 400) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+}
+
+function createAccount(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw accountError("Invalid registration data.");
+  }
+
+  const required = ["name", "phone", "email", "dateOfBirth", "gender", "address", "city", "state"];
+  for (const field of required) {
+    if (typeof data[field] !== "string" || !data[field].trim()) {
+      throw accountError(`Missing required field: ${field}`);
+    }
+  }
+
+  const account = {
+    name: data.name.trim(),
+    phone: data.phone.trim(),
+    email: data.email.trim().toLowerCase(),
+    dateOfBirth: data.dateOfBirth.trim(),
+    gender: data.gender.trim(),
+    address: data.address.trim(),
+    city: data.city.trim(),
+    state: data.state.trim(),
+  };
+
+  if (account.name.length > 100 || account.address.length > 200 ||
+      account.city.length > 100 || account.state.length > 100) {
+    throw accountError("One or more fields exceed the allowed length.");
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.email) || account.email.length > 254) {
+    throw accountError("Invalid email address.");
+  }
+  if (!/^[0-9+\-() ]{7,20}$/.test(account.phone)) {
+    throw accountError("Enter a valid mobile number.");
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(account.dateOfBirth) ||
+      Number.isNaN(Date.parse(`${account.dateOfBirth}T00:00:00.000Z`)) ||
+      new Date(`${account.dateOfBirth}T00:00:00.000Z`).toISOString().slice(0, 10) !== account.dateOfBirth ||
+      account.dateOfBirth > new Date().toISOString().slice(0, 10)) {
+    throw accountError("Enter a valid date of birth.");
+  }
+  if (!["Female", "Male", "Non-binary", "Prefer not to say"].includes(account.gender)) {
+    throw accountError("Select a valid gender.");
+  }
+  if (typeof data.password !== "string" || data.password.length < 8 || data.password.length > 128) {
+    throw accountError("Password must be between 8 and 128 characters.");
+  }
+  if (data.password !== data.confirmPassword) {
+    throw accountError("Passwords do not match.");
+  }
+  if (data.termsAccepted !== true) {
+    throw accountError("You must accept the terms and conditions.");
+  }
+
+  const users = readUsers();
+  if (users.some((user) => user.email === account.email)) {
+    throw accountError("An account with this email already exists.", 409);
+  }
+
+  const salt = crypto.randomBytes(16).toString("hex");
+  const passwordHash = crypto.scryptSync(data.password, salt, 64).toString("hex");
+  const createdAt = new Date().toISOString();
+  const user = {
+    id: `HMU-${crypto.randomBytes(8).toString("hex")}`,
+    createdAt,
+    termsAcceptedAt: createdAt,
+    ...account,
+    passwordSalt: salt,
+    passwordHash,
+  };
+
+  users.push(user);
+  fs.writeFileSync(usersFile, JSON.stringify(users, null, 2));
+  return { id: user.id, createdAt, name: user.name, email: user.email };
 }
 
 function createOrder(data) {
@@ -112,6 +201,21 @@ function createOrder(data) {
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host || `${host}:${port}`}`);
 
+  if (request.method === "POST" && url.pathname === "/api/accounts") {
+    try {
+      const data = await readJson(request);
+      const account = createAccount(data);
+      sendJson(response, 201, { account });
+    } catch (error) {
+      const status = error.statusCode || (error.message === "Invalid JSON" ? 400 : 500);
+      if (status === 500) console.error("Account registration failed.", error);
+      sendJson(response, status, {
+        error: status === 500 ? "Could not create the account." : error.message,
+      });
+    }
+    return;
+  }
+
   if (request.method === "POST" && url.pathname === "/api/orders") {
     try {
       const data = await readJson(request);
@@ -139,6 +243,10 @@ const server = http.createServer(async (request, response) => {
   const requestedPath = url.pathname === "/" ? "/index.html" : url.pathname;
   const filePath = path.resolve(root, `.${requestedPath}`);
   if (!filePath.startsWith(root + path.sep) && filePath !== path.join(root, "index.html")) {
+    sendJson(response, 403, { error: "Forbidden" });
+    return;
+  }
+  if (filePath.toLowerCase() === usersFile.toLowerCase()) {
     sendJson(response, 403, { error: "Forbidden" });
     return;
   }
